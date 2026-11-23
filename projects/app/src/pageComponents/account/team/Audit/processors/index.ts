@@ -1,6 +1,7 @@
 import { AuditEventEnum, type TeamAuditEvent } from '@fastgpt/global/support/user/audit/constants';
 import { createTeamProcessors } from './teamProcessors';
 import { createAppProcessors } from './appProcessors';
+import { createAccountClaimProcessors } from './accountClaimProcessors';
 import { createDatasetAuditProcessors } from '../dataset/audit';
 import { defaultMetadataProcessor, type CommonMetadataFields } from './commonProcessor';
 
@@ -13,6 +14,7 @@ const specialProcessors: Partial<Record<TeamAuditEvent, MetadataProcessor>> = {
   ...createTeamProcessors,
   ...createAppProcessors,
   ...createDatasetAuditProcessors,
+  ...createAccountClaimProcessors,
   // 用户名称保留原值，缺失父级的占位仅用于客户端展示。
   [AuditEventEnum.RESUME_INHERIT_PERMISSION]: (metadata) => ({
     ...metadata,
