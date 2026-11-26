@@ -3,6 +3,7 @@ import { OpenObjectOpenApiMeta } from '../../../../common/zod/openapi';
 import { ObjectIdSchema } from '../../../../common/type/mongo';
 import { StoreSecretValueTypeApiInputSchema } from '../../../../common/secret/utils';
 import { CreateAppBodySchema } from '../common/api';
+import { McpOAuthManualClientSchema } from './oauth';
 import { McpToolConfigSchema } from '../../../../core/app/tool/mcpTool/type';
 import {
   McpOAuthAuthModeSchema,
@@ -80,6 +81,9 @@ export const UpdateMcpToolsBodySchema = z
     scope: z.string().max(1024).optional().meta({
       description: 'OAuth 请求 scope；默认未设置'
     }),
+    manualClient: McpOAuthManualClientSchema.optional().meta({
+      description: 'manual 模式下的客户端凭据；仅 clientMode=manual 时写入节点'
+    }),
     headerSecret: CreateMcpToolsBodySchema.shape.headerSecret,
     toolList: z.array(McpToolConfigSchema).meta({
       description: 'MCP 工具列表'
@@ -97,6 +101,11 @@ export const UpdateMcpToolsBodySchema = z
   .refine((data) => data.authMode !== 'headers' || data.toolList.length > 0, {
     message: 'authMode=headers 时 toolList 不能为空',
     path: ['toolList']
+  })
+  // manualClient 只在 manual 模式下有意义；显式传其它模式视为配置错误，避免静默丢凭据。
+  .refine((data) => !data.manualClient || data.clientMode === 'manual', {
+    message: 'manualClient 仅在 clientMode=manual 时允许提交',
+    path: ['manualClient']
   });
 export type UpdateMcpToolsBodyType = z.infer<typeof UpdateMcpToolsBodySchema>;
 
