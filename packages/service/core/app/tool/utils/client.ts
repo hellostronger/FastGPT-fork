@@ -54,6 +54,7 @@ import { projectExternalVariableInput } from '@fastgpt/global/common/workflow/in
 import { Types } from 'mongoose';
 import { getHTTPToolList } from '../../http';
 import { getMCPChildren } from '../../mcp';
+import { needsMcpAuthorization } from '../../mcpOAuth/credential';
 import { MongoApp } from '../../schema';
 import { getAppVersionById, checkIsLatestVersion } from '../../version/controller';
 import { SystemToolRepo } from '../systemTool/systemTool.repo';
@@ -70,6 +71,7 @@ import {
 } from '../../../plugin/teamPluginPolicy';
 
 type AppToolType = WorkflowTemplateType & {
+  mcpAuthorizationRequired?: boolean;
   type?: AppTypeEnum;
   status?: PluginStatusType;
   // FastGPT-plugin tool
@@ -312,11 +314,14 @@ export async function getClientToolPreviewNode({
               : undefined;
         if (!childKind) return Promise.reject(PluginErrEnum.unExist);
 
+        // MCP OAuth：授权状态取决于父 app 的已发布版本，需显式取版本（工具列表也按版本渲染）。
+        const childVersion = await getAppVersionById({ appId: parentId, app: item });
+
         // 无类型 V2 反查严格按完整工具名匹配；带类型前缀的旧 mcp-/http- 保留主干历史三段式候选兼容（v4.14.8）。
         const { toolName: matchedName, runtimeNode } = await (async () => {
           if (childKind === AppToolSourceEnum.mcp) {
             const tool = findToolByNameCandidates({
-              tools: await getMCPChildren(item),
+              tools: await getMCPChildren(item, childVersion),
               toolName,
               exactOnly: !isTypedPrefix
             });
@@ -364,6 +369,8 @@ export async function getClientToolPreviewNode({
           avatar: item.avatar,
           id: isTypedPrefix ? appId : `${childKind}-${String(item._id)}/${matchedName}`,
           name: matchedName,
+          mcpAuthorizationRequired:
+            childKind === AppToolSourceEnum.mcp && needsMcpAuthorization(childVersion),
           templateType: FlowNodeTemplateTypeEnum.tools,
           workflow: {
             nodes: [runtimeNode],
@@ -403,6 +410,8 @@ export async function getClientToolPreviewNode({
           id: String(item._id),
           teamId: String(item.teamId),
           type: item.type,
+          mcpAuthorizationRequired:
+            item.type === AppTypeEnum.mcpToolSet && needsMcpAuthorization(version),
           name: item.name,
           avatar: item.avatar,
           intro: item.intro,
@@ -497,6 +506,7 @@ export async function getClientToolPreviewNode({
     return {
       id: getNanoid(),
       pluginId: app.id,
+      ...(app.mcpAuthorizationRequired ? { mcpAuthorizationRequired: true } : {}),
       source:
         isDebugToolSource(toolSource) || isTeamPluginSource(toolSource) ? toolSource : undefined,
       flowNodeType,

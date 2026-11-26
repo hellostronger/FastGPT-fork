@@ -152,6 +152,8 @@ const migrateLegacyCanvasStructure = (workflow: CanonicalWorkflowData): Canonica
               ...node.toolConfig,
               mcpToolSet: {
                 url: typeof legacyMcpToolSet.url === 'string' ? legacyMcpToolSet.url : '',
+                // 历史快照只有 header 鉴权；显式补默认值，保证迁移产物满足当前 schema 的必填 authMode。
+                authMode: 'headers' as const,
                 ...(legacyHeaderSecret.success ? { headerSecret: legacyHeaderSecret.data } : {}),
                 toolList: Array.isArray(legacyMcpToolSet.toolList) ? legacyMcpToolSet.toolList : []
               }
