@@ -68,6 +68,11 @@ export const FastGPTFeConfigsSchema = z.looseObject({
     .boolean()
     .optional()
     .meta({ description: '检索服务是否启用同义词映射能力' }),
+  /**
+   * MCP OAuth 能力投影：唯一真相是 `MCP_OAUTH_ENABLED`（serviceEnv），由
+   * `initSystemConfig()` 派生后供前端读取，用于决定是否展示 MCP OAuth 授权入口。
+   */
+  mcpOAuthEnabled: z.boolean().optional(),
   show_workorder: z.boolean().optional().meta({ description: '是否展示工单入口' }),
   isPlus: z
     .boolean()

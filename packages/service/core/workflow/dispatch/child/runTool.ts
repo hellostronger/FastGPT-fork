@@ -42,6 +42,7 @@ import { computedSystemToolUsage } from '../../../app/tool/runtime/utils';
 import { InvokeProcessor } from '../../../../support/invoke/invoke';
 import { getLogger, LogCategories } from '../../../../common/logger';
 import { getWorkflowAppId } from '../utils/source';
+import { withMcpOAuthRetry } from '../../../app/mcpOAuth/runtime';
 import {
   assertTeamPluginSourceAccess,
   getRawPluginIdFromSystemToolId
@@ -343,6 +344,25 @@ export const dispatchRunTool = async (props: RunToolProps): Promise<RunToolRespo
       if (!url) throw new Error('MCP tool set URL is missing');
 
       await assertMCPUrlNotInternal(url);
+
+      toolInput = params;
+
+      // MCP OAuth：authMode=oauth 时用 Bearer 令牌调用，401 强制刷新并重试一次；
+      // 每次尝试都用新 Bearer 新建临时 client，避免复用旧请求头与缓存连接。
+      if (mcpToolSet.authMode === 'oauth') {
+        if (!workflow.nodes[0]?.nodeId) {
+          throw new Error('MCP OAuth tool set is missing the workflow node context');
+        }
+        const result = await withMcpOAuthRetry({
+          appId: parentId,
+          nodeId: String(workflow.nodes[0].nodeId),
+          run: async (headers) => {
+            const oauthClient = new MCPClient({ url, headers });
+            return oauthClient.toolCall({ toolName, params, closeConnection: true });
+          }
+        });
+        return getMcpResponse(result);
+      }
 
       const context = getWorkflowContext();
       const headers = getSecretValue({

@@ -471,6 +471,11 @@ export const filterSensitiveNodesData = (nodes: StoreNodeItemType[]) => {
         input.value = undefined;
       }
     }
+    // 跨团队复制/导出不携带任何 OAuth 状态，接收方必须重新授权。
+    const mcpToolSet = node.toolConfig?.mcpToolSet;
+    if (mcpToolSet && 'oauth' in mcpToolSet) {
+      delete (mcpToolSet as { oauth?: unknown }).oauth;
+    }
     return node;
   });
   return cloneNodes;

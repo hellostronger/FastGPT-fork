@@ -618,5 +618,34 @@ export async function rewriteAppWorkflowToDetail({
     })
   );
 
+  /**
+   * MCP OAuth：详情/导出不得泄漏 OAuth 凭据（token、clientSecret、注册访问令牌与租约均为秘密），
+   * 仅保留状态与发现结果（clientId、issuer、endpoint、scope 等）。
+   * 1.6.x 的详情接口不重建 toolConfig，只在此处对 oauth 做等价脱敏。
+   */
+  const stripMcpOAuthSecrets = (oauth: unknown) => {
+    if (!oauth || typeof oauth !== 'object' || Array.isArray(oauth)) return oauth;
+    const { token, refreshLease, revokeLease, client, ...rest } = oauth as Record<string, unknown>;
+    const sanitizedClient = (() => {
+      if (!client || typeof client !== 'object' || Array.isArray(client)) return client;
+      const { clientSecret, registrationAccessToken, ...clientRest } = client as Record<
+        string,
+        unknown
+      >;
+      return clientRest;
+    })();
+    return {
+      ...rest,
+      ...(sanitizedClient ? { client: sanitizedClient } : {})
+    };
+  };
+
+  nodes.forEach((node) => {
+    const mcpToolSet = node.toolConfig?.mcpToolSet;
+    if (mcpToolSet && 'oauth' in mcpToolSet) {
+      mcpToolSet.oauth = stripMcpOAuthSecrets(mcpToolSet.oauth) as typeof mcpToolSet.oauth;
+    }
+  });
+
   return nodes;
 }
