@@ -183,10 +183,30 @@ export const createMcpOAuthApiHandler =
       return await handler(req, res);
     } catch (error) {
       if (res.writableEnded || res.headersSent) return;
+      // 入参校验失败不是内部错误：映射成 400 业务码，避免客户端看到 500 无法区分原因。
+      // `parseApiInput` 会把 ZodError 包成 ApiRequestInputParseError；两者都按入参错误处理。
+      const isRequestInputError =
+        !!error &&
+        typeof error === 'object' &&
+        ((error as { name?: string }).name === 'ApiRequestInputParseError' ||
+          Array.isArray((error as { issues?: unknown }).issues));
+
       const apiError =
         error instanceof McpOAuthApiError
           ? error
-          : new McpOAuthApiError(McpOAuthErrorCodeEnum.internalError, { cause: error });
+          : isRequestInputError
+            ? new McpOAuthApiError(McpOAuthErrorCodeEnum.invalidRequest, {
+                message: 'Request validation failed'
+              })
+            : new McpOAuthApiError(McpOAuthErrorCodeEnum.internalError, { cause: error });
+
+      // 未归类异常的 cause/stack 只写服务端日志，便于定位 500；响应体仍然只给业务码。
+      if (!(error instanceof McpOAuthApiError)) {
+        logger.error('MCP OAuth API unhandled error', {
+          message: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined
+        });
+      }
 
       return sendMcpOAuthErrorEnvelope({ req, res, error: apiError });
     }

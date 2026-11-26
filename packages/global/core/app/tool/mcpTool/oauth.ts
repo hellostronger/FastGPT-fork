@@ -120,6 +120,7 @@ export const McpOAuthErrorCodeEnum = {
   refreshTransient: 'mcp_oauth_refresh_transient',
   clientResetFailed: 'mcp_oauth_client_reset_failed',
   conflict: 'mcp_oauth_conflict',
+  invalidRequest: 'mcp_oauth_invalid_request',
   rateLimited: 'mcp_oauth_rate_limited',
   internalError: 'mcp_oauth_internal_error'
 } as const;
