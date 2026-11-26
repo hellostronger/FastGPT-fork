@@ -6,7 +6,7 @@ import { UserError } from '@fastgpt/global/common/error/utils';
 import { mongoSessionRun } from '@fastgpt/service/common/mongo/sessionRun';
 
 import { getMCPToolSetRuntimeNode } from '@fastgpt/global/core/app/tool/mcpTool/utils';
-import { storeSecretValue } from '@fastgpt/service/common/secret/utils';
+import { encryptSecretValue, storeSecretValue } from '@fastgpt/service/common/secret/utils';
 import {
   beforeUpdateAppFormat,
   updateParentFoldersUpdateTime
@@ -25,14 +25,15 @@ import {
   getMcpToolSetVersionDoc,
   getNodeMcpToolSet,
   mergeMcpOAuthFromPublished,
-  resolveMcpOAuthNode
+  resolveMcpOAuthNode,
+  updateMcpOAuthNodeFields
 } from '@fastgpt/service/core/app/mcpOAuth/credential';
 
 async function handler(
   req: ApiRequestProps<UpdateMcpToolsBodyType>
 ): Promise<UpdateMcpToolsResponseType> {
   const {
-    body: { appId, url, toolList, headerSecret, authMode, clientMode, scope }
+    body: { appId, url, toolList, headerSecret, authMode, clientMode, scope, manualClient }
   } = parseApiInput({
     req,
     bodySchema: UpdateMcpToolsBodySchema
@@ -47,6 +48,10 @@ async function handler(
   await assertMCPUrlNotInternal(url);
 
   const formatedHeaderAuth = storeSecretValue(headerSecret);
+
+  // 事务结束后写 manual client（K13 语义）：先保存节点，再用保存后的 credentialSeq 做 CAS，
+  // 避免明文 secret 落库，也不覆盖并发写入的 token。
+  let clientWriteContext: { nodeId: string; credentialSeq: number; authMode: string } | undefined;
 
   await mongoSessionRun(async (session) => {
     // 事务内重新读取并合并：刷新令牌抢先写入时由 mongoSessionRun 重试，绝不覆盖新 token。
@@ -90,6 +95,12 @@ async function handler(
     await beforeUpdateAppFormat({ nodes: [toolSetRuntimeNode], teamId });
     const storageNodes = encodeMcpToolSetNodesForStorage([toolSetRuntimeNode]);
 
+    clientWriteContext = {
+      nodeId: String(currentNode.nodeId),
+      credentialSeq: nextOAuth?.credentialSeq ?? expectedCredentialSeq,
+      authMode: effectiveAuthMode
+    };
+
     await updateAppPublishedVersion({
       appId,
       nodes: storageNodes,
@@ -107,6 +118,27 @@ async function handler(
         : {})
     });
   });
+  if (manualClient && clientMode === 'manual' && clientWriteContext?.authMode === 'oauth') {
+    const clientSecret = manualClient.clientSecret
+      ? encryptSecretValue({ value: manualClient.clientSecret })
+      : undefined;
+    const written = await updateMcpOAuthNodeFields({
+      appId,
+      nodeId: clientWriteContext.nodeId,
+      expectedCredentialSeq: clientWriteContext.credentialSeq,
+      set: {
+        client: {
+          clientId: manualClient.clientId,
+          ...(clientSecret ? { clientSecret } : {}),
+          tokenEndpointAuthMethod: manualClient.tokenEndpointAuthMethod
+        },
+        clientSource: 'manual'
+      }
+    });
+    // CAS 不命中说明保存期间凭证被并发改写，交给调用方重试保存（不覆盖既有 token）。
+    if (!written.matched) throw new UserError('OAuth 凭据在保存期间被修改，请重试');
+  }
+
   updateParentFoldersUpdateTime({
     parentId: app.parentId
   });

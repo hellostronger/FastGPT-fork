@@ -108,8 +108,16 @@ async function handler(req: ApiRequestProps<McpOAuthDisconnectBodyType>, res: Ne
     });
   }
 
-  const accessToken = decryptMcpOAuthAccessToken(token);
-  const refreshToken = decryptMcpOAuthRefreshToken(token);
+  // 存量/手工写入的 token 可能不是可解密结构；解密失败视为无令牌，仍然完成本地清理。
+  const safeDecrypt = <T>(fn: () => T | undefined): T | undefined => {
+    try {
+      return fn();
+    } catch {
+      return undefined;
+    }
+  };
+  const accessToken = safeDecrypt(() => decryptMcpOAuthAccessToken(token));
+  const refreshToken = safeDecrypt(() => decryptMcpOAuthRefreshToken(token));
   const client = oauth?.client;
   const revocationEndpoint = oauth?.server?.revocationEndpoint;
 
