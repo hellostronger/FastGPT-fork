@@ -58,6 +58,7 @@ export const MCP_OAUTH_ERROR_META = {
   [McpOAuthErrorCodeEnum.insufficientScope]: { status: 403, retryable: false },
   [McpOAuthErrorCodeEnum.refreshTransient]: { status: 503, retryable: true },
   [McpOAuthErrorCodeEnum.clientResetFailed]: { status: 502, retryable: true },
+  [McpOAuthErrorCodeEnum.invalidRequest]: { status: 400, retryable: false },
   [McpOAuthErrorCodeEnum.conflict]: { status: 409, retryable: true },
   [McpOAuthErrorCodeEnum.rateLimited]: { status: 429, retryable: true },
   [McpOAuthErrorCodeEnum.internalError]: { status: 500, retryable: true }
