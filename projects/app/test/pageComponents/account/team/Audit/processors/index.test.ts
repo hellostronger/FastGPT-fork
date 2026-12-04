@@ -128,4 +128,48 @@ describe('processAuditMetadata', () => {
     });
     expect(t).toHaveBeenCalledExactlyOnceWith('account_team:dataset_config_item_externalReadUrl');
   });
+
+  it('translates matchedBy and keeps raw claim fields for SYNC_ACCOUNT_CLAIM', () => {
+    const t = vi.fn((key: string) => `translated:${key}`);
+
+    expect(
+      processAuditMetadata({
+        event: AuditEventEnum.SYNC_ACCOUNT_CLAIM,
+        metadata: {
+          name: '张三',
+          syncId: 'wx-1',
+          claimedUsername: 'u1',
+          matchedBy: 'contact'
+        },
+        t
+      })
+    ).toEqual({
+      name: '张三',
+      syncId: 'wx-1',
+      claimedUsername: 'u1',
+      matchedBy: 'translated:account_team:audit_detail_claim_by_contact'
+    });
+    expect(t).toHaveBeenCalledExactlyOnceWith('account_team:audit_detail_claim_by_contact');
+  });
+
+  it('fills placeholders for missing SSO claim and sync conflict fields', () => {
+    const t = vi.fn((key: string) => `translated:${key}`);
+
+    expect(
+      processAuditMetadata({
+        event: AuditEventEnum.SSO_ACCOUNT_CLAIM,
+        metadata: { claimedUsername: 'u1' },
+        t
+      })
+    ).toEqual({ claimedUsername: 'u1', ssoSource: '-', ssoId: '-' });
+
+    expect(
+      processAuditMetadata({
+        event: AuditEventEnum.SYNC_ACCOUNT_CONFLICT,
+        metadata: { syncId: 's1' },
+        t
+      })
+    ).toEqual({ syncId: 's1', username: '-', detail: '-' });
+    expect(t).not.toHaveBeenCalled();
+  });
 });

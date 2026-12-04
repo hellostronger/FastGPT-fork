@@ -700,6 +700,28 @@ export const auditLogMap = {
     typeLabel: i18nT('account_team:delete_api_key'),
     params: {} as ApiKeyAuditParams
   },
+  //Account sync / claim（V3 账号同步与登录侧认领；操作者均为 system）
+  // params 内联声明：1.6.x 的 AuditEventParamsType 由本表派生，引用它会形成循环类型。
+  [AuditEventEnum.SYNC_ACCOUNT_CLAIM]: {
+    content: i18nT('account_team:log_sync_account_claim'),
+    typeLabel: i18nT('account_team:sync_account_claim'),
+    params: {} as { syncId: string; claimedUsername: string; matchedBy: 'username' | 'contact' }
+  },
+  [AuditEventEnum.SSO_ACCOUNT_CLAIM]: {
+    content: i18nT('account_team:log_sso_account_claim'),
+    typeLabel: i18nT('account_team:sso_account_claim'),
+    params: {} as { ssoSource: string; ssoId: string; claimedUsername: string }
+  },
+  [AuditEventEnum.SYNC_ACCOUNT_CONFLICT]: {
+    content: i18nT('account_team:log_sync_account_conflict'),
+    typeLabel: i18nT('account_team:sync_account_conflict'),
+    params: {} as {
+      syncId: string;
+      username?: string;
+      reason: 'occupied' | 'ambiguous-contact';
+      detail?: string;
+    }
+  },
   //Agent Skills
   [AuditEventEnum.CREATE_SKILL]: {
     content: i18nT('account_team:log_create_skill'),
