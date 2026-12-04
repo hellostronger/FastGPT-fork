@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  MongoUser,
-  addUserAccountBinding
-} from '@fastgpt/service/support/user/schema';
+import { MongoUser, addUserAccountBinding } from '@fastgpt/service/support/user/schema';
 import {
   SYSTEM_SYNC_ACCOUNT_SOURCE,
   UserAccountBindingStatusMap
@@ -25,7 +22,10 @@ describe('user accounts binding index and atomic helper', () => {
 
   it('rejects the same (source,id) across users while different sources reuse the id', async () => {
     await MongoUser.create([
-      { username: 'weaver-user', accounts: [{ source: 'weaver', id: '77000136', status: 'active' }] },
+      {
+        username: 'weaver-user',
+        accounts: [{ source: 'weaver', id: '77000136', status: 'active' }]
+      },
       { username: 'wecom-user', accounts: [{ source: 'wecom', id: '77000136', status: 'active' }] }
     ]);
     expect(await MongoUser.countDocuments({})).toBe(2);
@@ -41,7 +41,13 @@ describe('user accounts binding index and atomic helper', () => {
     // 离职置 disabled 的行仍占用唯一键（防同 id 被冒领）
     const holder = await MongoUser.create({
       username: 'holder-user',
-      accounts: [{ source: SYSTEM_SYNC_ACCOUNT_SOURCE, id: '77000140', status: UserAccountBindingStatusMap.active }]
+      accounts: [
+        {
+          source: SYSTEM_SYNC_ACCOUNT_SOURCE,
+          id: '77000140',
+          status: UserAccountBindingStatusMap.active
+        }
+      ]
     });
     await MongoUser.updateOne(
       { _id: holder._id, accounts: { $elemMatch: { source: SYSTEM_SYNC_ACCOUNT_SOURCE } } },
