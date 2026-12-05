@@ -710,7 +710,13 @@ export const auditLogMap = {
   [AuditEventEnum.SSO_ACCOUNT_CLAIM]: {
     content: i18nT('account_team:log_sso_account_claim'),
     typeLabel: i18nT('account_team:sso_account_claim'),
-    params: {} as { ssoSource: string; ssoId: string; claimedUsername: string }
+    params: {} as {
+      ssoSource: string;
+      ssoId: string;
+      claimedUsername: string;
+      /** 四级认领瀑布的命中级别（对齐 FastGPT 侧 AuditEventParamsType 契约） */
+      matchedBy: 'username' | 'id' | 'contact';
+    }
   },
   [AuditEventEnum.SYNC_ACCOUNT_CONFLICT]: {
     content: i18nT('account_team:log_sync_account_conflict'),
