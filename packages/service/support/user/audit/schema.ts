@@ -42,7 +42,9 @@ const TeamAuditSchema = new Schema({
     enum: [...TeamAuditEventList, ...Object.values(AdminAuditEventEnum)],
     required: true
   },
-  // 日志库只保存业务资源 ID 快照，不依赖资源继续存在，也不自动 populate 业务库。
+  // 日志库只保存业务资源快照，不依赖资源继续存在，也不自动 populate 业务库。
+  // 兼容两种形态：1.6.x 历史记录 `{ appId | datasetId | skillId | collectionId }`，
+  // 以及通用实体快照 `{ type, id, name, avatar, deleted }`（认领/成员等，见 main 语义）。
   resources: {
     type: [
       new Schema(
@@ -50,7 +52,12 @@ const TeamAuditSchema = new Schema({
           appId: Schema.Types.ObjectId,
           datasetId: Schema.Types.ObjectId,
           skillId: Schema.Types.ObjectId,
-          collectionId: Schema.Types.ObjectId
+          collectionId: Schema.Types.ObjectId,
+          type: String,
+          id: String,
+          name: String,
+          avatar: String,
+          deleted: Boolean
         },
         { _id: false, strict: 'throw' }
       )

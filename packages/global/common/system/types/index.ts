@@ -261,7 +261,22 @@ export const FastGPTFeConfigsSchema = z.looseObject({
         .meta({ description: '是否在首次进入页面时自动跳转 SSO 登录' }),
       disablePasswordForSsoUsers: z.boolean().optional().meta({
         description: '是否禁止 SSO 账号使用平台密码登录与改密；仅在配置了 systemEnv.sso.url 时生效'
-      })
+      }),
+      // 多来源 SSO：Pro 管理端配置/ sso 服务下发，每项对应一个登录入口。
+      // 未配置时保持单 SSO 按钮行为；id 用于入口路由与回调透传。
+      providers: z
+        .array(
+          z.object({
+            id: z.string().meta({ description: '来源 ID' }),
+            provider: z.string().optional().meta({
+              description: '来源所属 provider 类型（如 sso / oauth2 / wecom）'
+            }),
+            title: z.string().optional().meta({ description: '来源展示名称' }),
+            icon: z.string().optional().meta({ description: '来源展示图标' })
+          })
+        )
+        .optional()
+        .meta({ description: '多来源 SSO 登录入口列表' })
     })
     .optional()
     .meta({ description: '企业单点登录（SSO）配置' }),
