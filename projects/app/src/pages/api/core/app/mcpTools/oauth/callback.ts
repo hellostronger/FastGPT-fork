@@ -36,7 +36,8 @@ import {
   serializeMcpOAuthBindCookie,
   sha256Hex,
   startMcpOAuthAuthorization,
-  updateMcpOAuthNodeFields
+  updateMcpOAuthNodeFields,
+  refreshMcpToolSetToolsAfterAuthorize
 } from '@fastgpt/service/core/app/mcpOAuth';
 
 /**
@@ -272,6 +273,14 @@ async function handler(req: ApiRequestProps<any>, res: NextApiResponse) {
         message: 'Failed to persist OAuth token'
       });
     }
+
+    // 授权成功后顺手回填工具列表：oauth 工具集创建时还未授权，toolList 只能是空；
+    // 不回填会让详情页/agent 工具选择恒为 0（best-effort，失败不影响授权结果）。
+    await refreshMcpToolSetToolsAfterAuthorize({
+      appId: payload.appId,
+      nodeId: payload.nodeId,
+      token: nextToken
+    });
 
     return finishRedirect({ res, payload, success: true });
   } catch (error) {
