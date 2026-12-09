@@ -1,6 +1,7 @@
 import { AppTypeEnum } from '@fastgpt/global/core/app/constants';
 import { FlowNodeTypeEnum } from '@fastgpt/global/core/workflow/node/constant';
 import type { AppVersionSchemaType } from '@fastgpt/global/core/app/version/type';
+import type { McpToolConfigType } from '@fastgpt/global/core/app/tool/mcpTool/type';
 import type { McpOAuthStatusResponseType } from '@fastgpt/global/openapi/core/app/mcpTools/oauth';
 import {
   McpOAuthErrorCodeEnum,
@@ -214,6 +215,49 @@ export const updateMcpOAuthNodeFields = async ({
         nodesRevision: 1,
         ...(incrementSeq ? { [`${prefix}.credentialSeq`]: 1 } : {})
       }
+    },
+    { arrayFilters: [{ 'n.nodeId': nodeId }] }
+  );
+
+  return { matched: result.matchedCount === 1 };
+};
+
+/**
+ * 回填 MCP 工具集的工具列表。
+ *
+ * 授权成功后自动刷新工具列表用：oauth 模式的应用在创建时尚未授权，`toolList` 只能是空，
+ * 不回填会让详情页与 agent 的工具选择一直是 0，用户必须手动「刷新→保存→发布」。
+ * 与 oauth 字段写入保持一致：单条 `updateOne` + `$elemMatch`/arrayFilters，用
+ * `credentialSeq` 做乐观锁，避免并发重授权时把旧工具列表盖回去。
+ */
+export const updateMcpToolSetToolList = async ({
+  appId,
+  nodeId,
+  tools,
+  expectedCredentialSeq
+}: {
+  appId: string;
+  nodeId: string;
+  tools: McpToolConfigType[];
+  expectedCredentialSeq: number;
+}): Promise<{ matched: boolean }> => {
+  const version = await getMcpToolSetVersionDoc(appId);
+
+  const result = await MongoAppVersion.updateOne(
+    {
+      _id: version._id,
+      appId,
+      nodes: {
+        $elemMatch: {
+          nodeId,
+          'toolConfig.mcpToolSet.authMode': 'oauth',
+          $and: [seqMatch(expectedCredentialSeq)]
+        }
+      }
+    },
+    {
+      $set: { 'nodes.$[n].toolConfig.mcpToolSet.toolList': tools },
+      $inc: { nodesRevision: 1 }
     },
     { arrayFilters: [{ 'n.nodeId': nodeId }] }
   );
